@@ -2,6 +2,7 @@
   "manifest_version": 3,
   "name": "TikTok Video Collector",
   "version": "1.0.0",
+  "version_name": "v1.0.0",
   "description": "Collects video URLs, captions, and thumbnail images from visited TikTok profile pages.",
   "permissions": ["storage", "tabs"],
   "host_permissions": ["https://www.tiktok.com/*"],
