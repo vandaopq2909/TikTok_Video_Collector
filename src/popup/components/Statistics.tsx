@@ -2,15 +2,9 @@ import type { CollectorStats } from '../../shared/types';
 
 interface StatisticsProps {
   stats: CollectorStats;
-  onFilterMissing?: () => void;
-  missingFilterActive?: boolean;
 }
 
-export function Statistics({
-  stats,
-  onFilterMissing,
-  missingFilterActive = false,
-}: StatisticsProps) {
+export function Statistics({ stats }: StatisticsProps) {
   const hasMissing = stats.missingThumbnail > 0;
 
   return (
@@ -36,21 +30,16 @@ export function Statistics({
         </p>
       </div>
 
-      <button
-        type="button"
-        onClick={onFilterMissing}
-        disabled={!hasMissing && !missingFilterActive}
+      <div
         title={
           hasMissing
-            ? 'Click to filter videos missing thumbnails'
+            ? `${stats.missingThumbnail.toLocaleString()} collected videos are missing thumbnails`
             : 'All collected videos have thumbnails'
         }
-        className={`rounded-xl border px-2 py-1.5 text-left transition ${
-          missingFilterActive
-            ? 'border-amber-500 bg-amber-500/12 cursor-pointer'
-            : hasMissing
-              ? 'border-amber-500/30 bg-amber-500/6 hover:border-amber-500/60 cursor-pointer'
-              : 'border-[var(--tvc-border)] bg-[var(--tvc-surface)] opacity-85 cursor-default'
+        className={`rounded-xl border px-2 py-1.5 ${
+          hasMissing
+            ? 'border-amber-500/30 bg-amber-500/6'
+            : 'border-[var(--tvc-border)] bg-[var(--tvc-surface)]'
         }`}
       >
         <p className="truncate text-[10px] font-medium text-[var(--tvc-text-muted)]">No thumb</p>
@@ -63,7 +52,7 @@ export function Statistics({
         >
           {stats.missingThumbnail.toLocaleString()}
         </p>
-      </button>
+      </div>
     </section>
   );
 }

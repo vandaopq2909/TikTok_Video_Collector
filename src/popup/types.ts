@@ -12,6 +12,8 @@ export interface ToastMessage {
 
 export type ActiveView = 'dashboard' | 'settings';
 
+export type VideoViewMode = 'all' | 'thumb_grid';
+
 export type BadgeState = 'active' | 'paused' | 'idle' | 'unsupported' | 'error';
 
 export type ConnectionState = 'live' | 'saved' | 'disconnected' | 'none';

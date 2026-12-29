@@ -8,6 +8,8 @@ import { ExportMenu } from '../src/popup/components/ExportMenu';
 import { EmptyState } from '../src/popup/components/EmptyState';
 import { Header } from '../src/popup/components/Header';
 import { VideoList } from '../src/popup/components/VideoList';
+import { VideoThumbTile } from '../src/popup/components/VideoThumbTile';
+import * as openUrlModule from '../src/popup/utils/openUrl';
 import * as exportModule from '../src/shared/export';
 import type { CollectedVideo } from '../src/shared/types';
 
@@ -33,8 +35,7 @@ afterEach(() => {
 });
 
 describe('Statistics', () => {
-  it('renders counts and triggers missing-thumbnail filter callback when clicked', () => {
-    const onFilterMissing = vi.fn();
+  it('renders collection stats including display-only No thumb count', () => {
     render(
       <Statistics
         stats={{
@@ -43,7 +44,6 @@ describe('Statistics', () => {
           duplicateSkipped: 8,
           missingThumbnail: 3,
         }}
-        onFilterMissing={onFilterMissing}
       />
     );
 
@@ -51,14 +51,11 @@ describe('Statistics', () => {
     expect(screen.getByText('120')).toBeTruthy();
     expect(screen.getByText('+15')).toBeTruthy();
     expect(screen.getByText('8')).toBeTruthy();
-
-    const missingBtn = screen.getByRole('button', { name: /No thumb/i });
-    expect(missingBtn.hasAttribute('disabled')).toBe(false);
-    fireEvent.click(missingBtn);
-    expect(onFilterMissing).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('3')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /No thumb/i })).toBeNull();
   });
 
-  it('disables missing-thumbnail button when count is zero', () => {
+  it('renders zero missing thumbnails cleanly', () => {
     render(
       <Statistics
         stats={{
@@ -69,18 +66,43 @@ describe('Statistics', () => {
         }}
       />
     );
-    const missingBtn = screen.getByRole('button', { name: /No thumb/i });
-    expect(missingBtn.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('No thumb')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /No thumb/i })).toBeNull();
+  });
+});
+
+describe('openExternalUrl', () => {
+  it('passes active=true by default and active=false when requested', async () => {
+    const createMock = vi.fn(async () => ({}));
+    vi.stubGlobal('chrome', {
+      tabs: {
+        create: createMock,
+      },
+    });
+
+    try {
+      const url = 'https://www.tiktok.com/@creator_ui/video/7000000000000000001';
+      expect(await openUrlModule.openExternalUrl(url)).toBe(true);
+      expect(createMock).toHaveBeenLastCalledWith({ url, active: true });
+
+      expect(await openUrlModule.openExternalUrl(url, { active: false })).toBe(true);
+      expect(createMock).toHaveBeenLastCalledWith({ url, active: false });
+
+      expect(await openUrlModule.openExternalUrl('javascript:alert(1)')).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
 describe('VideoCard', () => {
-  it('renders thumbnail, caption, fallback on error, and copy actions', async () => {
+  it('renders thumbnail, caption, fallback on error, copy actions, and background-tab open button', async () => {
     const writeText = vi.fn(async () => {});
     Object.defineProperty(navigator, 'clipboard', {
       value: { writeText },
       configurable: true,
     });
+    const openSpy = vi.spyOn(openUrlModule, 'openExternalUrl').mockResolvedValue(true);
 
     const onCopyFeedback = vi.fn();
     const video = makeVideo(1);
@@ -104,11 +126,59 @@ describe('VideoCard', () => {
       expect(onCopyFeedback).toHaveBeenCalledWith('Video URL copied', true);
     });
 
+    // Open in background tab without switching focus
+    fireEvent.click(
+      screen.getByRole('button', { name: `Open video ${video.videoId} in background tab` })
+    );
+    await waitFor(() => {
+      expect(openSpy).toHaveBeenCalledWith(video.videoUrl, { active: false });
+      expect(onCopyFeedback).toHaveBeenCalledWith('Opened in background tab', true);
+    });
+
+    // Open in active new tab via link
+    fireEvent.click(screen.getByRole('link', { name: `Open video ${video.videoId} on TikTok` }));
+    await waitFor(() => {
+      expect(openSpy).toHaveBeenCalledWith(video.videoUrl, { active: true });
+    });
+
     // Broken image falls back to placeholder badge
     const img = screen.getByRole('img');
     fireEvent.error(img);
     expect(screen.getByText('No img')).toBeTruthy();
     expect(screen.getByText('No thumb')).toBeTruthy();
+  });
+});
+
+describe('VideoThumbTile', () => {
+  it('opens active tab on tile click, background tab on corner button without bubbling, and falls back on broken image', async () => {
+    const openSpy = vi.spyOn(openUrlModule, 'openExternalUrl').mockResolvedValue(true);
+    const onCopyFeedback = vi.fn();
+    const video = makeVideo(7);
+
+    render(<VideoThumbTile video={video} onCopyFeedback={onCopyFeedback} />);
+
+    // Corner background-tab button should NOT trigger active tile click
+    fireEvent.click(
+      screen.getByRole('button', { name: `Open video ${video.videoId} in background tab` })
+    );
+    await waitFor(() => {
+      expect(openSpy).toHaveBeenCalledTimes(1);
+      expect(openSpy).toHaveBeenCalledWith(video.videoUrl, { active: false });
+      expect(onCopyFeedback).toHaveBeenCalledWith('Opened in background tab', true);
+    });
+
+    // Clicking the main thumbnail button opens active tab
+    fireEvent.click(
+      screen.getByRole('button', { name: `Open video ${video.videoId}: ${video.caption}` })
+    );
+    await waitFor(() => {
+      expect(openSpy).toHaveBeenCalledTimes(2);
+      expect(openSpy).toHaveBeenLastCalledWith(video.videoUrl, { active: true });
+    });
+
+    // Broken image falls back to No img placeholder
+    fireEvent.error(screen.getByRole('img'));
+    expect(screen.getByText('No img')).toBeTruthy();
   });
 });
 
@@ -156,18 +226,18 @@ describe('ConfirmDialog', () => {
 });
 
 describe('SearchFilterBar', () => {
-  it('debounces search input and triggers filter & sort callbacks', () => {
+  it('debounces search input, switches All/Thumbs view modes, and toggles sort order', () => {
     vi.useFakeTimers();
     const onSearchChange = vi.fn();
-    const onThumbnailFilterChange = vi.fn();
+    const onViewModeChange = vi.fn();
     const onSortOrderChange = vi.fn();
 
     render(
       <SearchFilterBar
         searchQuery=""
         onSearchChange={onSearchChange}
-        thumbnailFilter="all"
-        onThumbnailFilterChange={onThumbnailFilterChange}
+        viewMode="all"
+        onViewModeChange={onViewModeChange}
         sortOrder="newest"
         onSortOrderChange={onSortOrderChange}
         totalCount={20}
@@ -182,8 +252,16 @@ describe('SearchFilterBar', () => {
     vi.advanceTimersByTime(160);
     expect(onSearchChange).toHaveBeenCalledWith('hello');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Missing' }));
-    expect(onThumbnailFilterChange).toHaveBeenCalledWith('missing_thumbnail');
+    // Old thumbnail filter tabs are removed
+    expect(screen.queryByRole('button', { name: 'Has thumb' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Missing' })).toBeNull();
+
+    // New All / Thumbs view switcher tabs
+    expect(screen.getByRole('button', { name: 'All' }).getAttribute('aria-pressed')).toBe('true');
+    const thumbsBtn = screen.getByRole('button', { name: 'Thumbs' });
+    expect(thumbsBtn.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(thumbsBtn);
+    expect(onViewModeChange).toHaveBeenCalledWith('thumb_grid');
 
     fireEvent.click(screen.getByRole('button', { name: /Sort order: newest/i }));
     expect(onSortOrderChange).toHaveBeenCalledWith('oldest');
@@ -275,9 +353,9 @@ describe('EmptyState & Header', () => {
 });
 
 describe('VideoList virtualization', () => {
-  it('renders large datasets (5,000 videos) with bounded DOM nodes and zero crashes', () => {
+  it('renders large datasets (5,000 videos) in list view with bounded DOM nodes and zero crashes', () => {
     const largeDataset = Array.from({ length: 5000 }, (_, i) => makeVideo(i));
-    render(<VideoList videos={largeDataset} onCopyFeedback={vi.fn()} />);
+    render(<VideoList videos={largeDataset} viewMode="all" onCopyFeedback={vi.fn()} />);
 
     const list = screen.getByRole('list');
     expect(list.getAttribute('aria-label')).toContain('5000');
@@ -286,5 +364,24 @@ describe('VideoList virtualization', () => {
     // Only viewport + overscan window is rendered instead of all 5,000 cards
     expect(renderedItems.length).toBeGreaterThan(0);
     expect(renderedItems.length).toBeLessThan(30);
+  });
+
+  it('renders large datasets (5,000 videos) in virtualized 3-column thumb_grid view with bounded DOM nodes', () => {
+    const largeDataset = Array.from({ length: 5000 }, (_, i) => makeVideo(i));
+    const { rerender } = render(
+      <VideoList videos={largeDataset} viewMode="thumb_grid" onCopyFeedback={vi.fn()} />
+    );
+
+    const list = screen.getByRole('list');
+    expect(list.getAttribute('aria-label')).toContain('5000');
+
+    const renderedItems = screen.getAllByRole('listitem');
+    // Virtualized by rows of 3: only viewport + overscan rows rendered
+    expect(renderedItems.length).toBeGreaterThan(0);
+    expect(renderedItems.length).toBeLessThan(30);
+
+    // Switching back to list view works cleanly without crashes
+    rerender(<VideoList videos={largeDataset} viewMode="all" onCopyFeedback={vi.fn()} />);
+    expect(screen.getAllByRole('listitem').length).toBeGreaterThan(0);
   });
 });

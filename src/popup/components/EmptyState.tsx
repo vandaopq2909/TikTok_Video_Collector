@@ -29,7 +29,7 @@ export function EmptyState({
           No matching videos
         </h3>
         <p className="mt-1 max-w-[260px] text-xs leading-relaxed text-[var(--tvc-text-muted)]">
-          No collected videos match your current search or thumbnail filter.
+          No collected videos match your current search query.
         </p>
         {onResetFilters && (
           <button

@@ -1,29 +1,40 @@
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, Search, X } from 'lucide-react';
+import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  LayoutGrid,
+  LayoutList,
+  Search,
+  X,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { SortOrder, ThumbnailFilter } from '../../shared/types';
+import type { SortOrder } from '../../shared/types';
+import type { VideoViewMode } from '../types';
 
 interface SearchFilterBarProps {
   searchQuery: string;
   onSearchChange: (next: string) => void;
-  thumbnailFilter: ThumbnailFilter;
-  onThumbnailFilterChange: (next: ThumbnailFilter) => void;
+  viewMode: VideoViewMode;
+  onViewModeChange: (next: VideoViewMode) => void;
   sortOrder: SortOrder;
   onSortOrderChange: (next: SortOrder) => void;
   totalCount: number;
   filteredCount: number;
 }
 
-const FILTER_OPTIONS: ReadonlyArray<{ value: ThumbnailFilter; label: string }> = [
-  { value: 'all', label: 'All' },
-  { value: 'with_thumbnail', label: 'Has thumb' },
-  { value: 'missing_thumbnail', label: 'Missing' },
+const VIEW_OPTIONS: ReadonlyArray<{
+  value: VideoViewMode;
+  label: string;
+  Icon: typeof LayoutList;
+}> = [
+  { value: 'all', label: 'All', Icon: LayoutList },
+  { value: 'thumb_grid', label: 'Thumbs', Icon: LayoutGrid },
 ];
 
 export function SearchFilterBar({
   searchQuery,
   onSearchChange,
-  thumbnailFilter,
-  onThumbnailFilterChange,
+  viewMode,
+  onViewModeChange,
   sortOrder,
   onSortOrderChange,
   totalCount,
@@ -31,7 +42,7 @@ export function SearchFilterBar({
 }: SearchFilterBarProps) {
   const [inputValue, setInputValue] = useState(searchQuery);
 
-  // Sync if parent resets filters externally
+  // Sync if parent resets search externally
   useEffect(() => {
     setInputValue(searchQuery);
   }, [searchQuery]);
@@ -47,10 +58,10 @@ export function SearchFilterBar({
     };
   }, [inputValue, searchQuery, onSearchChange]);
 
-  const isFiltered = searchQuery.trim().length > 0 || thumbnailFilter !== 'all';
+  const isFiltered = searchQuery.trim().length > 0;
 
   return (
-    <section aria-label="Search and filter videos" className="flex flex-col gap-1.5">
+    <section aria-label="Search and view videos" className="flex flex-col gap-1.5">
       <div className="relative">
         <Search
           className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--tvc-text-muted)]"
@@ -82,24 +93,25 @@ export function SearchFilterBar({
       <div className="flex items-center justify-between gap-1.5">
         <div
           role="group"
-          aria-label="Filter by thumbnail status"
+          aria-label="Switch video view mode"
           className="inline-flex rounded-lg border border-[var(--tvc-border)] bg-[var(--tvc-surface)] p-0.5"
         >
-          {FILTER_OPTIONS.map((option) => {
-            const active = thumbnailFilter === option.value;
+          {VIEW_OPTIONS.map(({ value, label, Icon }) => {
+            const active = viewMode === value;
             return (
               <button
-                key={option.value}
+                key={value}
                 type="button"
                 aria-pressed={active}
-                onClick={() => onThumbnailFilterChange(option.value)}
-                className={`rounded-md px-2 py-1 text-[10px] font-semibold transition cursor-pointer ${
+                onClick={() => onViewModeChange(value)}
+                className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[10px] font-semibold transition cursor-pointer ${
                   active
                     ? 'bg-[var(--tvc-text)] text-[var(--tvc-surface)]'
                     : 'text-[var(--tvc-text-muted)] hover:text-[var(--tvc-text)]'
                 }`}
               >
-                {option.label}
+                <Icon className="h-3 w-3" aria-hidden="true" />
+                {label}
               </button>
             );
           })}

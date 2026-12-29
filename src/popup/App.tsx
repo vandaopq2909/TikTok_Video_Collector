@@ -1,6 +1,6 @@
 import { AlertCircle, RotateCcw, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { SortOrder, ThumbnailFilter } from '../shared/types';
+import type { SortOrder } from '../shared/types';
 import { CollectorControls } from './components/CollectorControls';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { EmptyState } from './components/EmptyState';
@@ -20,6 +20,7 @@ import type {
   ConnectionState,
   ToastMessage,
   ToastTone,
+  VideoViewMode,
 } from './types';
 
 export function App() {
@@ -27,7 +28,7 @@ export function App() {
 
   const [activeView, setActiveView] = useState<ActiveView>('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
-  const [thumbnailFilter, setThumbnailFilter] = useState<ThumbnailFilter>('all');
+  const [viewMode, setViewMode] = useState<VideoViewMode>('all');
   const [sortOrder, setSortOrder] = useState<SortOrder>('newest');
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -66,26 +67,14 @@ export function App() {
   const filteredVideos = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
-    const filtered = allVideos.filter((video) => {
-      const hasThumb =
-        Boolean(video.thumbnailUrl) && video.status !== 'missing_thumbnail';
-
-      if (thumbnailFilter === 'with_thumbnail' && !hasThumb) {
-        return false;
-      }
-      if (thumbnailFilter === 'missing_thumbnail' && hasThumb) {
-        return false;
-      }
-      if (query) {
-        const matchesId = video.videoId.toLowerCase().includes(query);
-        const matchesCaption = video.caption.toLowerCase().includes(query);
-        const matchesUser = video.username.toLowerCase().includes(query);
-        if (!matchesId && !matchesCaption && !matchesUser) {
-          return false;
-        }
-      }
-      return true;
-    });
+    const filtered = query
+      ? allVideos.filter((video) => {
+          const matchesId = video.videoId.toLowerCase().includes(query);
+          const matchesCaption = video.caption.toLowerCase().includes(query);
+          const matchesUser = video.username.toLowerCase().includes(query);
+          return matchesId || matchesCaption || matchesUser;
+        })
+      : allVideos;
 
     const sorted = [...filtered];
     sorted.sort((a, b) =>
@@ -94,10 +83,9 @@ export function App() {
         : a.collectedAt - b.collectedAt
     );
     return sorted;
-  }, [allVideos, searchQuery, thumbnailFilter, sortOrder]);
+  }, [allVideos, searchQuery, sortOrder]);
 
-  const isFiltered =
-    searchQuery.trim().length > 0 || thumbnailFilter !== 'all';
+  const isFiltered = searchQuery.trim().length > 0;
 
   const totalVideosAllProfiles = useMemo(
     () => data.profiles.reduce((sum, p) => sum + p.totalVideos, 0),
@@ -139,14 +127,7 @@ export function App() {
 
   const handleResetFilters = useCallback(() => {
     setSearchQuery('');
-    setThumbnailFilter('all');
     setSortOrder('newest');
-  }, []);
-
-  const handleFilterMissingToggle = useCallback(() => {
-    setThumbnailFilter((prev) =>
-      prev === 'missing_thumbnail' ? 'all' : 'missing_thumbnail'
-    );
   }, []);
 
   const handleCopyFeedback = useCallback(
@@ -294,11 +275,7 @@ export function App() {
             }}
           />
 
-          <Statistics
-            stats={data.displayStats}
-            missingFilterActive={thumbnailFilter === 'missing_thumbnail'}
-            onFilterMissing={handleFilterMissingToggle}
-          />
+          <Statistics stats={data.displayStats} />
 
           <CollectorControls
             canControlTab={canControlTab}
@@ -343,8 +320,8 @@ export function App() {
               <SearchFilterBar
                 searchQuery={searchQuery}
                 onSearchChange={setSearchQuery}
-                thumbnailFilter={thumbnailFilter}
-                onThumbnailFilterChange={setThumbnailFilter}
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
                 sortOrder={sortOrder}
                 onSortOrderChange={setSortOrder}
                 totalCount={allVideos.length}
@@ -359,6 +336,7 @@ export function App() {
               ) : (
                 <VideoList
                   videos={filteredVideos}
+                  viewMode={viewMode}
                   onCopyFeedback={handleCopyFeedback}
                 />
               )}

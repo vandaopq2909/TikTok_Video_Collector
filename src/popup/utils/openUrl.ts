@@ -1,14 +1,24 @@
 import { isValidHttpUrl } from '../../shared/utils';
 
+export interface OpenExternalUrlOptions {
+  /** Whether to focus the newly opened tab. Defaults to true. */
+  active?: boolean;
+}
+
 /**
  * Safely opens an external HTTP(S) URL in a new browser tab.
  * Validates protocol before invoking Chrome or window APIs.
+ * Pass `{ active: false }` to open in the background without switching focus.
  */
-export async function openExternalUrl(rawUrl: string | null | undefined): Promise<boolean> {
+export async function openExternalUrl(
+  rawUrl: string | null | undefined,
+  options?: OpenExternalUrlOptions
+): Promise<boolean> {
   if (!isValidHttpUrl(rawUrl)) {
     return false;
   }
   const url = rawUrl!.trim();
+  const active = options?.active ?? true;
 
   try {
     if (
@@ -16,7 +26,7 @@ export async function openExternalUrl(rawUrl: string | null | undefined): Promis
       typeof chrome.tabs !== 'undefined' &&
       typeof chrome.tabs.create === 'function'
     ) {
-      await chrome.tabs.create({ url, active: true });
+      await chrome.tabs.create({ url, active });
       return true;
     }
   } catch {

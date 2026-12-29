@@ -3,7 +3,7 @@
 ## Store Metadata
 
 - **Name**: TikTok Video Collector
-- **Version**: 1.0.0
+- **Version**: 1.1.0
 - **Category**: Productivity
 - **Languages**: English (primary) / Vietnamese friendly captions & CSV output
 
@@ -60,6 +60,10 @@ Save video links, IDs, captions, and thumbnails from TikTok profiles you browseâ
 ---
 
 ## Version History
+
+### 1.1.0
+- Added a quick background-tab open button on video cards in the `All` view so users can open videos in new tabs without leaving the popup.
+- Replaced the `Has thumb` / `Missing` filter tabs with a virtualized 3-column `Thumbs` grid view with one-click tab opening and hover background-tab controls.
 
 ### 1.0.0 â€” Initial Release
 - Automatic detection of TikTok profile pages across SPA navigation.
